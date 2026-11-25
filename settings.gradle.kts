@@ -23,7 +23,9 @@ include(":app")
 include(":characters:dog")
 include(":characters:sprout")
 include(":characters:stormcloud")
+include(":characters:nori")
 
 // Full screens built around the characters.
 include(":demos:forgetpassword")
 include(":demos:dailycheckin")
+include(":demos:lookback")
