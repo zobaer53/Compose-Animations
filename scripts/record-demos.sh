@@ -25,12 +25,13 @@ trap 'rm -rf "$WORK"' EXIT
 GIF_WIDTH=320
 GIF_FPS=15
 
-DEMOS=(forgetpassword dailycheckin)
+DEMOS=(forgetpassword dailycheckin lookback)
 
 title_of() {
   case "$1" in
     forgetpassword) echo "Forget password" ;;
     dailycheckin) echo "Daily check-in" ;;
+    lookback) echo "Look back" ;;
     *) die "unknown demo '$1' (known: ${DEMOS[*]})" ;;
   esac
 }
@@ -175,6 +176,40 @@ scenario_dailycheckin() {
   sleep 2.5 # the thirsty idle: fidgeting, and the sulky cloud
   app_input swipe "$x" "$y" "$x" "$y" 2800
   sleep 5   # bloom, the wave, the cloud floating off, settling
+}
+
+scenario_lookback() {
+  local gx gy hx hy lx ly mx my yx yy
+  read -r gx gy <<<"$(center_of content-desc "Follow phone tilt")"
+  read -r hx hy <<<"$(center_of content-desc "Nori")"
+  read -r lx ly <<<"$(center_of content-desc "Lilac")"
+  read -r mx my <<<"$(center_of content-desc "Mint")"
+  read -r yx yy <<<"$(center_of content-desc "Honey")"
+  # A GIF can't show the phone tilting, so turn the gyro off (she then ignores however the phone
+  # is lying) and steer her with swipes: she looks at the finger.
+  app_input tap "$gx" "$gy"
+  local d=$((SCREEN_H / 8))
+  # The lookups above outlast her 12 s idle timer; a small swipe wakes her before the clip starts.
+  app_input swipe "$hx" "$hy" "$((hx + d / 3))" "$hy" 300
+  sleep 1.5
+
+  start_recording
+  sleep 1.2 # idle: breathing and a blink
+  app_input swipe "$((hx - d))" "$hy" "$((hx + d))" "$((hy - d / 4))" 1400
+  sleep 0.7 # springs back, ears and drawstrings overshooting
+  app_input swipe "$((hx + d))" "$((hy - d))" "$((hx - d))" "$((hy + d))" 1200
+  sleep 0.7
+  app_input tap "$hx" "$hy" # boop: squash, happy eyes, hearts
+  sleep 1.5
+  app_input tap "$lx" "$ly"
+  sleep 0.9
+  app_input swipe "$((hx + d / 2))" "$((hy - d / 2))" "$((hx - d / 2))" "$((hy - d / 2))" 700
+  app_input tap "$mx" "$my"
+  sleep 0.8
+  app_input tap "$yx" "$yy"
+  sleep 0.8
+  app_input tap "$hx" "$hy"
+  sleep 1.6
 }
 
 # --- Cover ------------------------------------------------------------------------------------

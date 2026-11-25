@@ -23,7 +23,7 @@ There are no tests. Verification is done visually on a real device (see below).
 
 Dependencies go one way: `app → demos/* → characters/*`.
 
-- `characters/<name>`: reusable Canvas drawings (`dog`, `sprout`, `stormcloud`). They take plain inputs (e.g. `StretchyDog(stretch, expression)`) and know nothing about any screen. No Material dependency.
+- `characters/<name>`: reusable Canvas drawings (`dog`, `sprout`, `stormcloud`, `nori`). They take plain inputs (e.g. `StretchyDog(stretch, expression)`) and know nothing about any screen. No Material dependency.
 - `demos/<name>`: full screens. Each exposes exactly one public `@Composable` entry point (e.g. `ForgetPasswordDemo`) that applies its own `MaterialTheme`, so it renders the same in any host; everything else in the module is `internal`.
 - `app`: `Demos.kt` is the registry (`Demo(title, description, content)`); `ShowcaseApp` switches between the list and an open demo with a saveable index plus `BackHandler` (no Navigation library). Each new demo needs `include(...)` in `settings.gradle.kts`, `implementation(project(...))` in `app/build.gradle.kts` and an entry in `Demos.kt`.
 
@@ -56,6 +56,16 @@ Dependencies go one way: `app → demos/* → characters/*`.
 - Leaving fades the canvas with `graphicsLayer` alpha. Fading the puffs one by one would show their overlapping outlines through each other.
 - `stormCloudIntake(canvasSize)` is where a jet should feed it (left of the underside).
 
+### Nori character (`characters/nori`)
+
+- "Nori units" are 1% of canvas height. Outline is 0.8u with a 1 dp floor (not Sprout's 1.6u: Nori's canvas is much taller), and fine detail (ribs, seam, nose) is skipped below 1.2 dp per unit, i.e. in thumbnails. Needs width at least 0.8 x height.
+- Plain inputs: `expression`, `palette` (crossfades over 350 ms), `boops` (bump it for the boop: squash, `Delighted` face, ear flick, hearts; the initial value never plays), `animated` (false: one still frame, no coroutines, for thumbnails) and `yaw`/`pitch`/`roll` lambdas. The lambdas are targets in -1..1, read only in the frame loop (or the draw block when not animated), so they can read snapshot state.
+- Nori owns the springs: the head follows the targets, and ears, hair and drawstrings are underdamped followers of the head, so they lag and overshoot. The two ears have different stiffness so they fall out of sync. The eyes lead the head toward the target.
+- The 3D is faked. Surface features (eyes, blush, nose, mouth, brows) go through `P(x, y, z)` in `NoriProjection.kt` and get foreshortened; sheets like the back hair just shift by their depth; the beanie cuff is a ring between two ellipses that only pitch bends, and its ribs slide around it with yaw (the strongest rotation cue). Roll and squash are a `withTransform` around the whole head, pivoting on the neck.
+- A cat ear whose depth goes negative is drawn before the dome, fully outlined; in front it's drawn after the dome with an open base (only its sides stroked), so it melts into the dome and the swap doesn't pop.
+- All rig values live in a plain class (`NoriRig`) integrated by one `withFrameNanos` loop that then bumps a tick; the draw lambda reads the tick, then the rig. Keep it that way: tilting never recomposes.
+- `noriHead(canvasSize)` and `noriHeadRadius(canvasSize)` are the head's centre and hit radius, for hosts that boop or aim at it.
+
 ### Daily check-in demo (`demos/dailycheckin`)
 
 - `CheckInPhase` maps the state (thirsty, watering, gave up, bloomed) to headline and expression. Bloomed starts `Overjoyed` and settles to `Content` after 2.2 s.
@@ -72,6 +82,17 @@ Dependencies go one way: `app → demos/* → characters/*`.
 
 - `PasswordStrength` maps length to label, color and expression. The screen layers a timed sequence on top: tongue out at full strength, settling to `Content` after 2 s, and `Smirk` for 2.5 s after Reset.
 - Bullet spacing: Android splits `letterSpacing` around each glyph and drops it at line ends, so n bullets take n·glyph + (n−1)·gap. `rememberBulletStyle` solves for the gap so exactly 12 bullets fill the field; more characters scroll.
+
+### Look-back demo (`demos/lookback`)
+
+- `TiltState` reads the game rotation vector (fallbacks: gravity, then accelerometer; none: `available = false`) only while resumed and the gyro toggle is on (`LifecycleResumeEffect`). The demo, not the character, touches sensors, so thumbnails and previews work without them.
+- The neutral pose is recalibrated on resume, toggle, rotation and long-press on the toggle (or its "Recentre" action), and drifts slowly toward the current pose (about 12 s) to absorb gyro drift. Turning the phone away recalibrates on the next event.
+- "Looks back" means her head turns toward where the viewer was at neutral: swing the right edge away and she looks screen-left, at you. The signs are constants (`YawSign`, `PitchSign`, `RollSign`) in `TiltSensor.kt`.
+- `LookTarget` picks drag over tilt over zero, so a finger always steers, gyro on or off. The drag is absolute (she looks at the finger, not by the drag delta), and the gesture's `finally` clears `dragging`. A tap within the head radius boops.
+- The backdrop's two parallax layers move opposite to the head, via `graphicsLayer` translation from a slower spring in the screen's frame loop; their content draws once per palette.
+- Expression: `Proud` for 1.2 s after a recolour, else `Attentive` when the target is far out or dragging (with hysteresis), else `Sleepy` after 12 s without input, else `Curious`.
+- Only `styleIndex`, `gyroOn`, `tilt.available`, `boops` and the chosen expression reach composition; tilt, drag and backdrop offsets are read in frame loops, draw lambdas and `graphicsLayer` blocks. Never put per-frame values in semantics: it would disturb `uiautomator dump`.
+- The record scenario turns the gyro off and steers by swipes, since a GIF can't show the phone tilting. It finds targets by the content descriptions "Nori", "Follow phone tilt" and the palette labels ("Rose", "Lilac", "Mint", "Honey"), so keep those short fixed strings.
 
 ### README media (`scripts/record-demos.sh`, `docs/media/`)
 
